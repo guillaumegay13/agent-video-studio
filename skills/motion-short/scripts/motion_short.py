@@ -462,7 +462,7 @@ def thumbnail(plan, base, start_rel, out):
     d = ImageDraw.Draw(im)
     f = ImageFont.truetype(str(ASSETS / "fonts/Anton-Regular.ttf"), 120)
     l1, l2 = plan["hook"]
-    y = 760
+    y = 230
     w1 = d.textlength(l1, font=f)
     d.text(((W - w1) / 2 + 6, y + 6), l1, font=f, fill="#141414")
     d.text(((W - w1) / 2, y), l1, font=f, fill="white")
