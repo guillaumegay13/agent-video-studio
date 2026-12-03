@@ -17,3 +17,5 @@ Thumbs.db
 docs/superpowers/
 .env
 .venv/
+__pycache__/
+.DS_Store
