@@ -1,0 +1,47 @@
+{
+ "captions": "brand",
+ "framing": {
+  "guest": {
+   "wide": "crop=608:1080:151:0",
+   "tight": "crop=506:900:202:130",
+   "caption_y": 0.78
+  },
+  "host": {
+   "wide": "crop=608:1080:1152:0",
+   "tight": "crop=506:900:1203:150",
+   "caption_y": 0.78
+  }
+ },
+ "music": null,
+ "speakers": [],
+ "pops": [],
+ "source": "/Users/guillaumegay/Documents/Projects/Génération IA/studio/output/bruno-perez/generation-ia-bruno-perez-final-v6.mp4",
+ "transcript": "/Users/guillaumegay/Documents/Projects/youtube-to-viral-clips/transcripts/s3_ep8_transcript.json",
+ "fixes": {
+  "connait": "connaît"
+ },
+ "slug": "01-tuer-developpeurs",
+ "start": 155.9,
+ "end": 223.3,
+ "cuts": [
+  [
+   163.7,
+   166.55
+  ],
+  [
+   169.45,
+   171.9
+  ]
+ ],
+ "hook": [
+  "LES DÉVELOPPEURS",
+  "VONT DISPARAÎTRE ?"
+ ],
+ "big": [
+  "tué",
+  "tuer",
+  "juniors"
+ ],
+ "cards": [],
+ "thumbnail_at": 190.3
+}

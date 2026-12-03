@@ -83,9 +83,14 @@ def render_base(plan, start, end, shots, out):
 
 # ----------------------------------------------------------- captions ----
 def clean(word, fixes):
+    """Fixes match a whole word (punctuation kept); keys of 5+ chars also match inside a word."""
+    core = re.sub(r"^[^\w'’]+|[^\w'’-]+$", "", word.strip())
     for wrong, right in fixes.items():
-        word = word.replace(wrong, right)
-    return word.strip()
+        if core == wrong:
+            word = word.replace(wrong, right)
+        elif len(wrong) >= 5:
+            word = word.replace(wrong, right)
+    return re.sub(r"(?<=\w)([?!:;])", "\u00a0\\1", word.strip())
 
 
 def group_words(words):
@@ -101,7 +106,14 @@ def group_words(words):
             cur = []
     if cur:
         groups.append(cur)
-    return groups
+    merged = []
+    for g in groups:  # a group shown < 0.3 s is unreadable: glue it to the next one
+        if merged and g[0]["start"] - merged[-1][0]["start"] < 0.3 and \
+                len(" ".join(x["word"] for x in merged[-1] + g)) <= MAX_CAP_CHARS + 2:
+            merged[-1] = merged[-1] + g
+        else:
+            merged.append(g)
+    return merged
 
 
 def keyword(group, big):
@@ -147,21 +159,25 @@ class Comp:
     def click(self, at):
         self.sound("click", at, 0.6)
 
-    def shrink(self, s, e):
-        self.js.append(f'tl.to("#vwrap", {{ scale: 0.52, y: 140, borderRadius: 70, boxShadow: "0 0 0 10px #141414", '
-                       f'duration: 0.5, ease: "power4.inOut" }}, {f3(s)});')
-        self.js.append(f'tl.to("#vwrap", {{ scale: 1, y: 0, borderRadius: 0, boxShadow: "0 0 0 0px rgba(0,0,0,0)", '
-                       f'duration: 0.45, ease: "power4.inOut" }}, {f3(e)});')
+    def shrink(self, s, e, keep_in=False, keep_out=False):
+        if not keep_in:
+            self.js.append(f'tl.to("#vwrap", {{ scale: 0.52, y: 140, borderRadius: 70, boxShadow: "0 0 0 10px #141414", '
+                           f'duration: 0.5, ease: "power4.inOut" }}, {f3(s)});')
+        if not keep_out:
+            self.js.append(f'tl.to("#vwrap", {{ scale: 1, y: 0, borderRadius: 0, boxShadow: "0 0 0 0px rgba(0,0,0,0)", '
+                           f'duration: 0.45, ease: "power4.inOut" }}, {f3(e)});')
 
-    def panel(self, cid, s, e, inner):
+    def panel(self, cid, s, e, inner, keep=(False, False)):
         self.els.append(f'<div id="{cid}" class="clip panel" data-start="{f3(s)}" data-duration="{f3(e - s)}" '
                         f'data-track-index="1">{inner}</div>')
-        self.shrink(s, e)
+        self.shrink(s, e, *keep)
         self.js.append(f'tl.fromTo("#{cid}", {{ y: 160, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.5, '
                        f'ease: "power4.out" }}, {f3(s + 0.15)});')
         self.js.append(f'tl.to("#{cid}", {{ y: 60, opacity: 0, duration: 0.25, ease: "power3.in" }}, {f3(e - 0.05)});')
-        self.sound("whoosh_a", s - 0.247, 0.5, 2.3)
-        self.sound("whoosh_b", e - 0.077, 1.6)
+        if not keep[0]:
+            self.sound("whoosh_a", s - 0.247, 0.5, 2.3)
+        if not keep[1]:
+            self.sound("whoosh_b", e - 0.077, 1.6)
 
 
 def lbl(p):
@@ -176,7 +192,7 @@ def card(comp, cid, c, workdir, assets_dir):
         size = min(110, int(880 / (0.449 * max(len(x) for x in lines))))
         rows = "".join(f'<div class="row"><span class="{"band" if i == p.get("highlight") else "line"}" '
                        f'style="font-size:{size}px">{esc(x)}</span></div>' for i, x in enumerate(lines))
-        comp.panel(cid, s, e, lbl(p) + f'<div class="stack">{rows}</div>')
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=lbl(p) + f'<div class="stack">{rows}</div>')
         ats = p.get("at") or [0.3 + 0.6 * i for i in range(len(lines))]
         for i, a in enumerate(ats):
             J(f'tl.fromTo("#{cid} .row:nth-child({i + 1}) > *", {{ y: 30, opacity: 0, scale: 0.9 }}, {{ y: 0, opacity: 1, '
@@ -191,7 +207,7 @@ def card(comp, cid, c, workdir, assets_dir):
             inner += f'<div class="unit">{esc(p["unit"])}</div>'
         if p.get("sub"):
             inner += f'<div class="sub"><span>{esc(p["sub"])}</span></div>'
-        comp.panel(cid, s, e, inner)
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=inner)
         at = s + p.get("at", 1.5)
         if isinstance(p["value"], (int, float)):
             sep = "" if (p.get("raw") or 1800 <= p["value"] <= 2100) else "\\u202f"
@@ -212,7 +228,7 @@ def card(comp, cid, c, workdir, assets_dir):
         tps = "".join(f'<div class="tp{" hot" if name == p.get("highlight") else ""}" id="{cid}p{i}" style="left:{x:.0f}px">'
                       f'<div class="date">{esc(date)}</div><div class="dot"></div><div class="name">{esc(name)}</div></div>'
                       for i, ((_, date, name), x) in enumerate(zip(pts, xs)))
-        comp.panel(cid, s, e, lbl(p) + f'<div class="tl"><div class="track" style="left:150px;width:780px"></div>{tps}</div>')
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=lbl(p) + f'<div class="tl"><div class="track" style="left:150px;width:780px"></div>{tps}</div>')
         J(f'tl.fromTo("#{cid} .track", {{ scaleX: 0 }}, {{ scaleX: 1, duration: {pts[-1][0] - pts[0][0]:.2f}, ease: "none" }}, '
           f'{f3(s + pts[0][0])});')
         for i, (a, _, name) in enumerate(pts):
@@ -233,7 +249,7 @@ def card(comp, cid, c, workdir, assets_dir):
             cross = '<div class="cross"></div>' if "cross" in sc_ else ""
             inner += (f'<div class="scene" id="{cid}s{k}"><div class="icons">{"".join(icos)}{cross}</div>'
                       f'<div class="ilbl">{esc(sc_["label"])}</div></div>')
-        comp.panel(cid, s, e, inner)
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=inner)
         for k, sc_ in enumerate(scenes):
             a = s + sc_["at"]
             J(f'tl.fromTo("#{cid}s{k} .ico", {{ scale: 0, y: 30 }}, {{ scale: 1, y: 0, duration: 0.4, stagger: 0.12, '
@@ -255,7 +271,7 @@ def card(comp, cid, c, workdir, assets_dir):
                           f'<div class="vs after"><div class="vcap">{esc(p["after_caption"])}</div><div class="vval">'
                           f'{esc(p["after"])}</div><div class="vunit">{esc(p.get("after_unit", ""))}</div></div>'
                           '<div class="strike" data-layout-allow-overlap data-layout-allow-occlusion></div></div>')
-        comp.panel(cid, s, e, inner)
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=inner)
         st, af = s + p.get("strike_at", 2.0), s + p.get("after_at", p.get("strike_at", 2.0) + 0.5)
         J(f'tl.fromTo("#{cid} .before", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.35 }}, {f3(s + 0.3)});')
         J(f'tl.fromTo("#{cid} .strike", {{ scaleX: 0 }}, {{ scaleX: 1, duration: 0.25, ease: "power3.out" }}, {f3(st)});')
@@ -272,7 +288,7 @@ def card(comp, cid, c, workdir, assets_dir):
                           '<circle class="d2" cx="934" cy="262" r="16" fill="#fff" stroke="#141414" stroke-width="6"/></svg>'
                           f'<div class="tag t1" style="left:388px;top:168px">{esc(p["peak_label"])}</div>'
                           f'<div class="tag t2" style="right:40px;top:292px">{esc(p["end_label"])}</div>')
-        comp.panel(cid, s, e, inner)
+        comp.panel(cid, s, e, keep=c.get('_keep', (False, False)), inner=inner)
         pk, en = s + p["peak_at"], s + p["end_at"]
         J(f'{{ const L = document.querySelector("#{cid} .cl").getTotalLength();\n'
           f'tl.fromTo("#{cid} .cl", {{ strokeDasharray: L, strokeDashoffset: L }}, {{ strokeDashoffset: L * 0.55, duration: 0.9, '
@@ -321,7 +337,13 @@ def build_html(plan, words, dur, workdir, hf):
     for d in ("img", "cards"):
         (assets / d).mkdir(parents=True, exist_ok=True)
     comp = Comp()
-    cards = plan["cards"]
+    cards = sorted(plan["cards"], key=lambda c: c["start"])
+    panel = lambda c: c and c["template"] != "portrait"
+    for i, c in enumerate(cards):
+        prev = cards[i - 1] if i else None
+        nxt = cards[i + 1] if i + 1 < len(cards) else None
+        c["_keep"] = (bool(panel(c) and panel(prev) and c["start"] - prev["end"] < 0.6),
+                      bool(panel(c) and panel(nxt) and nxt["start"] - c["end"] < 0.6))
     for i, c in enumerate(cards):
         card(comp, f"c{i + 3}", c, workdir, assets)
 
@@ -372,8 +394,7 @@ def build_html(plan, words, dur, workdir, hf):
         gs = max(0.0, g[0]["start"])
         nxt = groups[gi + 1][0]["start"] if gi + 1 < len(groups) else dur
         ge = min(nxt, g[-1]["end"] + 0.25, dur)
-        if ge - gs < 0.08:
-            continue
+        ge = max(ge, gs + 0.2)
         k, is_big = keyword(g, big)
         # Split a caption that spans a card edge so each part sits where the screen needs it.
         pieces = [gs, *[b for b in bounds if gs + 0.05 < b < ge - 0.05], ge]
@@ -396,6 +417,8 @@ def build_html(plan, words, dur, workdir, hf):
                 at = max(ps, g[k]["start"]) + 0.05
                 cap_js.append(f'pill("#{gid}p","#{gid}t",{f3(at)},{"true" if is_big else "false"});')
 
+    if not plan.get("sfx", False):  # Guillaume 2026-12-03: no whooshes, no clicks
+        comp.sfx = []
     audio = []
     for i, (name, at, vol, ms) in enumerate(sorted(comp.sfx, key=lambda x: x[1])):
         audio.append(f'<audio id="s{i + 1}" class="clip" src="assets/sfx/{name}.mp3" data-start="{f3(at)}" '
@@ -461,7 +484,7 @@ def main():
     plan = json.load(open(a.plan))
     plan.setdefault("cards", [])
     plan.setdefault("thumbnail_at", plan["start"] + 3)
-    out_dir = Path(a.out_dir) / plan["slug"]
+    out_dir = (Path(a.out_dir) / plan["slug"]).resolve()
     work = out_dir / "work"
     hf = work / "hf"
     if hf.exists():

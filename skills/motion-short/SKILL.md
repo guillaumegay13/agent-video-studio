@@ -54,14 +54,19 @@ Native templates (params, times relative to card start):
 - `portrait`: `image`, `name`, `role` (full-screen guest card, captions on a black plate).
 - Any other `broll_cards` template is rendered with PIL and shown on a framed screen.
 
-## Style rules (validated by Guillaume)
+## Style rules (validated by Guillaume, 2026-12-03 on S3E8)
 
+- **No sound effects** (`sfx` stays off): whooshes sounded like wind, clicks were "trop chelou".
+- **No cards** (`"cards": []`): he dislikes the video shrinking onto the orange background. The card
+  templates above stay in the code but are not used unless he asks again.
+- Only: the two-line hook (2.4 s), the captions, the "Abonne-toi" end card.
 - Captions: Figtree 850, mixed case, max 3 words / 22 chars, one orange pill per group (the longest
   non-stopword, or a `big` word). Never Impact, never all caps.
 - Normal speed, `--tighten 0.4`. Start straight on a strong sentence.
-- No "GÉNÉRATION IA" tag on the video (removed 2026-11-23).
-- No music.
+- No "GÉNÉRATION IA" tag on the video, no music.
 - Hook ≠ video title, punchy, ≤ 2 short lines.
+- Two-person episodes (Riverside side by side): one crop per speaker in `framing`, `speakers` lists
+  the host's ranges by hand (automatic mouth-motion detection was too noisy).
 
 ## Publish
 
